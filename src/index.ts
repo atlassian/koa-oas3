@@ -53,7 +53,7 @@ export async function oas(cfg: Partial<Config>): Promise<koa.Middleware> {
           header: ctx.request.header,
           query: qs.parse(ctx.request.querystring, config.qsParseOptions),
           path: ctx.params,
-          cookie: ctx.cookies,
+          cookie: parseCookies(ctx.request.header.cookie),
           body: (ctx.request as RequestWithBody).body
         }
       );
@@ -139,6 +139,23 @@ export async function oas(cfg: Partial<Config>): Promise<koa.Middleware> {
   };
 
   return composedMW;
+}
+
+// ctx.cookies is an accessor object, so the validator needs a plain one.
+// Values are left as sent, matching what ctx.cookies.get() returns.
+function parseCookies(header: string = ''): { [name: string]: string } {
+  const cookies: { [name: string]: string } = {};
+  for (const pair of header.split(';')) {
+    const separator = pair.indexOf('=');
+    const name = pair.slice(0, separator).trim();
+    if (separator > 0 && !cookies.hasOwnProperty(name)) {
+      cookies[name] = pair
+        .slice(separator + 1)
+        .trim()
+        .replace(/^"(.*)"$/, '$1');
+    }
+  }
+  return cookies;
 }
 
 async function loadFromFile(file?: string): Promise<any> {
